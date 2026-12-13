@@ -1,0 +1,4 @@
+interface:
+  display_name: "Frontier Proof Audit"
+  short_description: "Audit proofs, reductions, and theorem applications"
+  default_prompt: "Use $frontier-proof-audit to review this argument for correctness, exact scope, and unsupported implications."

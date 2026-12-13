@@ -1,0 +1,3 @@
+interface:
+  display_name: "Frontier Orchestrator"
+  short_description: "Coordinate mathematical research and track proof dependencies"

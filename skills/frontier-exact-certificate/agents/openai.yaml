@@ -1,0 +1,4 @@
+interface:
+  display_name: "Frontier Exact Certificate"
+  short_description: "Verify exact identities and rigorous certificates"
+  default_prompt: "Use $frontier-exact-certificate to verify this computational assertion and report its exact scope and reproduction procedure."

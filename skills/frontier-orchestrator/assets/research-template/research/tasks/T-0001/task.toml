@@ -1,0 +1,18 @@
+id = "T-0001"
+question = "<precise question, domain and deliverable>"
+status = "planned"
+route = "R-0001"
+owns = ["research/tasks/T-0001/"]
+
+# The versioned claims the task relies on, so that check_records.py affected
+# finds it when one of them changes. Each attempt is its own attempt-N/ folder,
+# created by the launcher (or by the coordinator for a native subagent, with the
+# brief and, on return, result.md).
+[inputs]
+claims = ["C-0001@1"]
+
+# One decision per finished attempt, written by the coordinator only, e.g.:
+# [integration."attempt-1"]
+# decision = "accepted-restricted"
+# results = ["C-0002@2"]
+# restriction = "only for ..."

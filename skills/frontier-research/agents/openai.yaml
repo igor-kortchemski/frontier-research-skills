@@ -1,0 +1,4 @@
+interface:
+  display_name: "Frontier Research"
+  short_description: "Develop arguments and focused research investigations"
+  default_prompt: "Use $frontier-research to investigate the stated mathematical question and record the result, evidence, and remaining gap."

@@ -1,0 +1,24 @@
+name: Offline tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run offline tests with a clean home
+        run: |
+          home=$(mktemp -d)
+          env -i HOME="$home" PATH="$PATH" LC_ALL=C.UTF-8 python3 -B -m unittest discover -s tests -v

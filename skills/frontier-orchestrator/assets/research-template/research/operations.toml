@@ -1,0 +1,16 @@
+# Local state only. Keep outside version control and use a role name.
+# Reserve before launch. Keep state = "uncertain" until termination is verified.
+coordinator = "coordinator"
+
+# Example ceilings. Adjust to the resources granted for this campaign.
+[limits]
+delegated = 3
+bounded = 2
+heavy_local = 1
+
+# [[reservations]]
+# task = "T-0001"
+# attempt = "attempt-1"
+# kind = "delegated"   # or "bounded", "heavy-local"
+# state = "active"
+# since = "YYYY-MM-DDTHH:MM:SSZ"

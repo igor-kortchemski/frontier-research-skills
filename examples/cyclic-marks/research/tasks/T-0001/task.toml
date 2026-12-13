@@ -1,0 +1,13 @@
+id = "T-0001"
+question = "What are the exact maxima and a witness for each size from 3 to 12?"
+status = "closed"
+route = "R-0001"
+owns = ["enumerate_marks.py", "maxima.tsv"]
+
+[inputs]
+claims = []
+
+[integration."attempt-1"]
+decision = "accepted-restricted"
+results = ["C-0003@1"]
+restriction = "Finite enumeration covers only sizes 3 through 12."
