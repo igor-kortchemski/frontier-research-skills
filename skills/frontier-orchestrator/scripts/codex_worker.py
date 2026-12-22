@@ -4,7 +4,9 @@
 
 `launch` runs `codex exec` (or `codex exec resume`) in a fresh attempt
 directory, in its own process session, with stdout as the JSONL event stream,
-stderr in its own file, and the final message in `result.md`. It records the
+stderr in its own file, and the final message in `final_message.md`. It keeps
+any `result.md` written by the worker. If none exists, the launcher copies
+a nonblank final message there when the worker ends. It records the
 intended launch in `launch.json` before spawning and the process identity in
 `process.json` after, writes `exit-status` atomically when the worker ends,
 records in `settings.json` the requested settings, the settings reported by
@@ -26,7 +28,8 @@ zsh startup files that run the user's own and then unset OPENMATHOS_*. This
 stops a key from entering the shell automatically, in any sandbox; it does not
 stop a worker with full access from reading the Keychain on purpose, and it
 does not cover other shells' startup files. No global provider configuration is
-changed. Codex's web search is off. On Linux, the read-only and
+changed. The command disables web search, apps, plugins, goals and further
+delegation through Codex's multi-agent features. On Linux, the read-only and
 workspace-write sandboxes also forbid reading the keys and logins in
 `DENY_READ`, its globs expanded at launch into the files they match (the paths
 passed are recorded as `deny_read` in `settings.json`).
@@ -108,8 +111,10 @@ from pathlib import Path
 import re
 import shlex
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 
 SANDBOXES = ("read-only", "workspace-write", "danger-full-access")
@@ -125,6 +130,7 @@ ACCOUNTS_FILE = "~/.config/frontier-orchestrator/codex-accounts.json"
 QUOTA_READER = Path(__file__).resolve().with_name("codex_quota.py")
 NO_ACCOUNT_EXIT = 75
 TIME_LIMIT_EXIT = 124
+FINAL_MESSAGE = "final_message.md"
 # Open Math OS team quota, read with the Platform key; the worker never gets it.
 OPENMATHOS_QUOTA_READER = Path(__file__).resolve().with_name("openmathos_quota.py")
 OPENMATHOS_RESERVE_EXIT = 75  # below the reserve at launch, or stopped below the stop
@@ -159,6 +165,42 @@ def write_atomic(path, text):
     tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
     tmp.write_text(text)
     os.replace(tmp, path)
+
+
+def regular_file_present(path):
+    """Distinguish a missing output from an invalid one, including a dangling symlink."""
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(mode):
+        raise ValueError(f"{path.name} must be a regular file")
+    return True
+
+
+def publish_result(attempt):
+    """Keep the worker's own report, including an empty one, or copy its final message."""
+    result = attempt / "result.md"
+    if regular_file_present(result):
+        return "worker"
+    message = attempt / FINAL_MESSAGE
+    if not regular_file_present(message):
+        return None
+    data = message.read_bytes()
+    if not data.decode("utf-8").strip():
+        return None
+    # Publish a complete, independent copy. A racing report wins even if
+    # it appears after the initial check. Never replace an existing file.
+    with tempfile.NamedTemporaryFile(dir=attempt) as copy:
+        copy.write(data)
+        copy.flush()
+        try:
+            os.link(copy.name, result)
+        except FileExistsError:
+            if regular_file_present(result):
+                return "worker"
+            raise
+    return "final message"
 
 
 PS_ENV = {"PATH": os.defpath, "LC_ALL": "C", "TZ": "UTC"}
@@ -523,14 +565,15 @@ def build_command(args, attempt):
     if args.resume:
         cmd.append("resume")
     cmd += ["--model", args.model, "-c", f'model_reasoning_effort={json.dumps(args.effort)}',
-            "--disable", "multi_agent", "--disable", "multi_agent_v2", "--json",
+            "--disable", "multi_agent", "--disable", "multi_agent_v2",
+            "--disable", "apps", "--disable", "plugins", "--disable", "goals", "--json",
             "--ignore-user-config", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
             "-c", 'shell_environment_policy.inherit="core"',
             "-c", "shell_environment_policy.ignore_default_excludes=false",
             "-c", 'shell_environment_policy.filters={"OPENMATHOS_*"="exclude"}',
             "-c", "shell_environment_policy.set={" + ", ".join(
                 f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in shell_env.items()) + "}",
-            "--output-last-message", str(attempt / "result.md")]
+            "--output-last-message", str(attempt / FINAL_MESSAGE)]
     if args.provider:
         cmd += ["-c", f'model_provider="{args.provider}"']
         for key, value in PROVIDERS[args.provider].items():
@@ -844,6 +887,13 @@ def supervise(args, attempt, proc, cmd, workdir, launched_at, lock):
                            "started": known[pid][0].isoformat() if pid in known and known[pid][0] else None}
                 for pid, command in tracked.items()}
         settings["cleanup"] = cleanup
+        result_source = None
+        if code is not None:
+            try:
+                result_source = publish_result(attempt)
+            except (OSError, ValueError) as error:
+                errors.append(f"result: {type(error).__name__}: {error}")
+        settings["result_source"] = result_source
         if errors:
             settings["launcher_errors"] = errors
         try:
@@ -861,7 +911,8 @@ def supervise(args, attempt, proc, cmd, workdir, launched_at, lock):
             except Exception as error:
                 errors.append(f"exit record: {type(error).__name__}: {error}")
     report = {"attempt_dir": str(attempt), "exit_code": code, "exit_recorded": exit_recorded,
-              "result": str(attempt / "result.md"), "cleanup": cleanup,
+              "result": str(attempt / "result.md"), "result_source": result_source,
+              "final_message": str(attempt / FINAL_MESSAGE), "cleanup": cleanup,
               "time_limit_reached": timed_out, "codex_account": account and account["name"],
               "surviving_processes": survivors,
               "settings": {k: settings.get(k) for k in ("observed", "harness_settings_match", "mismatch")}}

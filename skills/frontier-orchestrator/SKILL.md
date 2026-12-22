@@ -94,6 +94,15 @@ lemma, apply the following checks.
 A short internal lemma can remain self-reviewed until it becomes consequential.
 Another model's agreement alone gives no independent reconstruction.
 
+For a pivotal lemma, consider two independent reviews when authorized and
+within budget. Choose reviewers who neither wrote nor repaired the argument.
+Give them the same frozen material and named parts. Keep each report from
+the other reviewer until both have returned. Compare the specific objections
+and their evidence. If only one reviewer flags a gap, reconstruct the step or
+ask a separate referee to check it. Keep the claim open until the objection
+is resolved. Read the report for any missing, duplicate, malformed or
+contradictory `VERDICT` line. Never infer approval from a missing verdict.
+
 ## Checkpoint and resume
 
 Run the checker from the project root using the installed script path. With
@@ -119,8 +128,11 @@ what remains open and where their input could change a decision.
 
 To resume, reread the target, status, ideas, open questions, checker output
 and local reservations. Reconcile changes since the previous checkpoint.
-Treat unconfirmed work as still running. At the budget limit, stop starting
-tasks, record outstanding work and leave a handoff.
+Treat unconfirmed work as still running. Reserve time to stop at the budget
+limit. A background worker may end with the session that launched it. Before
+closing that session, wait for workers to finish or cancel them within your
+authorization. Check cleanup and record the last confirmed state of each
+unfinished attempt in the handoff. Mark uncertain attempts for reconciliation.
 
 Before presenting a resolution, look for a simpler proof, a smaller
 certificate or an analytic replacement for a computation. Review material

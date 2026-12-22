@@ -83,8 +83,8 @@ def attempt_state(attempt):
     state: "finished" (exit-status of a Codex worker, outcome.json of a Claude worker, result.md of a
     local task, or a VM run whose slot is released), "running" (a launcher record
     without an end), or "prepared" (a brief and nothing else). cleanup: the launcher's word when it
-    recorded one. A Codex attempt ends only with its exit-status: its result.md exists, empty, while
-    the worker runs, so the launcher's records are read before result.md.
+    recorded one. A Codex worker may write result.md while still running. Read the launcher's
+    records first, since only exit-status marks the end of a Codex attempt.
     """
     cleanup = None
     for name in ("cleanup.json", "outcome.json", "settings.json"):

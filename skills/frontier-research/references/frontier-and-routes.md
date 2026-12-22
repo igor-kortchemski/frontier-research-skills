@@ -20,7 +20,11 @@ unverified and continue useful bounded mathematics without a novelty claim.
 
 Useful locators include arXiv (record the version), zbMATH Open, MathSciNet where
 available, OEIS for integer sequences, MathOverflow, curated problem lists and
-forward citations of the key papers. For each source relied on, record its
+forward citations of the key papers. GitHub repositories may contain
+constructions, data, certificates or formalizations that accompany or
+precede a paper. Record the repository URL, exact commit and file path.
+Inspect the code and verify relevant outputs before relying on them.
+For each source relied on, record its
 version, theorem or section, inspection date and whether it gives a direct
 application, a conditional adaptation, a mechanism to test or an exclusion.
 

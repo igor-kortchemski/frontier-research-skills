@@ -47,11 +47,19 @@ quota output and runtime files private.
 ### Codex CLI
 
 Run `python3 -B scripts/codex_worker.py launch --help` from this skill directory
-for the full interface. The launcher needs the Codex CLI and Unix `ps`. For
-a bounded read-only review, the following shell example assumes `scripts`,
+for the full interface. The launcher needs Unix `ps` and a compatible Codex
+CLI. It disables web search and passes `--disable` for `apps`, `plugins`,
+`goals`, `multi_agent` and `multi_agent_v2` on new and resumed runs.
+Check `codex features list` for those names before use. If a flag is
+unsupported, use a compatible client or continue locally. The launcher
+does not retry with fewer restrictions.
+
+For a bounded read-only review, the following shell example assumes `scripts`,
 `task` and `packet` are absolute paths to the installed scripts, a private
 task directory with `brief.md`, and a reviewed working copy. Set `model`,
-`effort` and `minutes` to approved values before use.
+`effort` and `minutes` to approved values before use. For an isolated
+review packet, initialize an empty Git repository in its directory with
+`git init` if needed. Avoid copying any project history into the packet.
 
 ```sh
 python3 -B "$scripts/codex_worker.py" launch \
@@ -61,9 +69,21 @@ python3 -B "$scripts/codex_worker.py" launch \
 
 Keep the launcher supervised until it exits. Use `status --attempt-dir PATH`
 to inspect a specific attempt. For an authorized stop use `cancel --attempt-dir PATH`.
-Confirm cleanup, inspect `result.md` and verify the mathematics. Exit 124
+Confirm cleanup, inspect the return and verify the mathematics. Exit 124
 indicates a time limit. Do not retry a task that may still be running.
 Local process termination cannot establish that remote inference stopped.
+
+The launcher creates `attempt-N` under `--task-dir`. The client saves its last
+message there in `final_message.md`. For read-only work, return the full report
+in that message. Use a separate `result.md` in the attempt directory only
+when the worker knows its exact path and can write it from the `--cd` workspace.
+The launcher preserves a regular report file even if empty and reports an
+error for a symlink or other nonregular entry. When the report is absent,
+the launcher uses a hard link to a private temporary copy of a nonblank
+final message. Check the launcher's JSON and `settings.json` for
+`result_source` (`worker`, `final message` or `null`). On a copy error,
+inspect the reported error and the original message. A file can appear
+while the worker is still running. Check `exit-status` before integration.
 
 `--account inherit` uses the current login without a quota check. To check
 the current login separately use `codex_quota.py --json`. Only opt into

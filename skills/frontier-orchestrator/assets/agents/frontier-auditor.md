@@ -20,7 +20,7 @@ skill; load `frontier-exact-certificate` when the claim rests on computation.
 - Do not start agents, model processes, worker launchers, or background or detached
   processes (`run_in_background`, `&`, `nohup`), and do not browse unless the
   brief supplies the sources.
-- Return: the exact version reviewed; what you reconstructed independently and
-  which prior arguments or verdicts you saw; each defect with its location; the
-  checks actually run with their results; a verdict scoped to what you checked,
-  which may be "no defect found"; and what remains unchecked.
+- Identify the version reviewed, your independent reconstruction and any
+  prior arguments or verdicts you saw. Locate each defect, give the checks
+  and their results, and state what remains unchecked. End with the
+  `frontier-proof-audit` verdict for each part you audited.

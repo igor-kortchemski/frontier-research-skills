@@ -475,9 +475,10 @@ class AttemptTests(Fixture):
         self.assertEqual(self.summary()["to_reconcile"], [])
 
     def test_codex_attempt_runs_until_its_exit_status(self):
-        """Codex writes result.md, empty, while its worker runs."""
+        """A worker can write a report before it exits."""
         self.task_toml("running")
-        self.attempt(**{"launch.json": "{}", "process.json": "{}", "result.md": ""})
+        self.attempt(**{"launch.json": "{}", "process.json": "{}", "result.md": "Partial.",
+                        "final_message.md": ""})
         self.assertEqual(self.summary()["pending_integrations"], [])
         self.assertFalse(any("has finished" in w for w in self.run_check().warnings))
         self.write("tasks/T-0001/attempt-1/exit-status", "0\n")

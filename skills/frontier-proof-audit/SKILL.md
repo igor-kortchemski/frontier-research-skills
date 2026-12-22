@@ -117,6 +117,21 @@ complete proof or counterexample and seek independent adversarial review;
 report any unavailable review as a limitation. Several favorable verdicts or
 repeated calculations do not replace a mathematical argument.
 
+Unless the brief requires another format, end with one `VERDICT` line per
+audited part. Use the part name from the brief and a JSON object on one
+line. An audit that depends on a missing lemma might end as follows.
+
+```text
+VERDICT {"part":"Lemma 2","verdict":"CONDITIONAL","worst_defect":"repairable"}
+```
+
+Use the classification above or the project's classification for the
+argument as received. Set `worst_defect` to `none`, `presentation`,
+`repairable` or `fatal`. A value of `none` means you found no defect in
+the steps you actually checked. Preserve the scope, evidence and limitations
+in the report. If the summary and report disagree, resolve the discrepancy
+before relying on the verdict.
+
 Adapted from the mathematical research workflows credited in the
 distribution’s ATTRIBUTION.md. Distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 without warranty or endorsement.

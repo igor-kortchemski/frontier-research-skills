@@ -84,6 +84,14 @@ class SandboxTests(unittest.TestCase):
         self.assertNotIn("--sandbox", cmd)
         self.assertIn('web_search="disabled"', cmd)
 
+    def test_worker_features_and_separate_final_message(self):
+        for resume in (None, "019abc"):
+            for sandbox in worker.SANDBOXES:
+                cmd = self.command(sandbox, resume)
+                disabled = {value for flag, value in zip(cmd, cmd[1:]) if flag == "--disable"}
+                self.assertLessEqual({"apps", "plugins", "goals", "multi_agent", "multi_agent_v2"}, disabled)
+                self.assertEqual(cmd[cmd.index("--output-last-message") + 1], "/t/attempt-1/final_message.md")
+
 
 class MetadataTests(unittest.TestCase):
     def setUp(self):
@@ -292,6 +300,8 @@ class CredentialTests(unittest.TestCase):
             self.assertNotIn("OPENMATHOS_PLATFORM_API_KEY", client_env)
             self.assertNotIn("openmathos_other_key", client_env)
             self.assertIn('--ignore-user-config', command)
+            disabled = {value for flag, value in zip(command, command[1:]) if flag == "--disable"}
+            self.assertLessEqual({"apps", "plugins", "goals"}, disabled)
             self.assertIn('shell_environment_policy.filters={"OPENMATHOS_*"="exclude"}', command)
             self.assertIn('shell_environment_policy.inherit="core"', command)
             if worker.deny_read_enforced():
@@ -490,6 +500,107 @@ class LifecycleFaultTests(unittest.TestCase):
             self.assertEqual(worker.launch(self.args), 0)
         spawn.assert_called_once()
         self.assertTrue((self.base / "attempt-2" / "exit-status").exists())
+
+    def run_worker(self, report=None, message="Summary."):
+        """Simulate a worker's report followed by the client's last message."""
+        def spawn(cmd, **kwargs):
+            if report is not None:
+                (self.attempt / "result.md").write_text(report)
+            if message is not None:
+                Path(cmd[cmd.index("--output-last-message") + 1]).write_text(message)
+            return self.process()
+
+        with self.offline(self.process()) as (popen, _cleanup, out):
+            popen.side_effect = spawn
+            self.assertEqual(worker.launch(self.args), 0)
+        self.assertEqual((self.attempt / "exit-status").read_text().strip(), "0")
+        return json.loads(out.getvalue())
+
+    def test_worker_report_survives_final_message(self):
+        outcome = self.run_worker(report="Detailed derivation.")
+        self.assertEqual((self.attempt / "result.md").read_text(), "Detailed derivation.")
+        self.assertEqual(Path(outcome["final_message"]), self.attempt / "final_message.md")
+        self.assertEqual(Path(outcome["final_message"]).read_text(), "Summary.")
+        self.assertEqual(outcome["result_source"], "worker")
+
+    def test_empty_worker_report_is_preserved(self):
+        outcome = self.run_worker(report="")
+        self.assertEqual((self.attempt / "result.md").read_text(), "")
+        self.assertEqual(outcome["result_source"], "worker")
+
+    def test_message_is_copied_when_there_is_no_report(self):
+        mask = os.umask(0o002)
+        try:
+            outcome = self.run_worker()
+        finally:
+            os.umask(mask)
+        self.assertEqual(outcome["result_source"], "final message")
+        self.assertEqual((self.attempt / "result.md").stat().st_mode & 0o777, 0o600)
+        (self.attempt / "final_message.md").write_text("Edited later.")
+        self.assertEqual((self.attempt / "result.md").read_text(), "Summary.")
+
+    def test_blank_message_creates_no_report(self):
+        outcome = self.run_worker(message="  \n")
+        self.assertFalse((self.attempt / "result.md").exists())
+        self.assertIsNone(outcome["result_source"])
+
+    def test_absent_message_creates_no_report(self):
+        outcome = self.run_worker(message=None)
+        self.assertFalse((self.attempt / "result.md").exists())
+        self.assertIsNone(outcome["result_source"])
+
+    def test_report_arriving_during_publication_wins(self):
+        link = os.link
+
+        def concurrent_report(source, target):
+            Path(target).write_text("Detailed derivation.")
+            link(source, target)
+
+        with patch.object(worker.os, "link", side_effect=concurrent_report):
+            outcome = self.run_worker()
+        self.assertEqual((self.attempt / "result.md").read_text(), "Detailed derivation.")
+        self.assertEqual(outcome["result_source"], "worker")
+        self.assertNotIn("errors", outcome)
+
+    def test_non_regular_report_is_left_in_place_and_reported(self):
+        for kind in ("directory", "fifo", "dangling symlink", "symlink"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                message = root / "final_message.md"
+                message.write_text("Summary.")
+                report = root / "result.md"
+                if kind == "directory":
+                    report.mkdir()
+                elif kind == "fifo":
+                    os.mkfifo(report)
+                else:
+                    report.symlink_to(message if kind == "symlink" else root / "missing")
+                original = report.lstat()
+                with self.assertRaisesRegex(ValueError, "result.md must be a regular file"):
+                    worker.publish_result(root)
+                self.assertEqual(report.lstat(), original)
+                self.assertEqual(message.read_text(), "Summary.")
+
+    def test_directory_arriving_during_publication_is_reported(self):
+        link = os.link
+
+        def concurrent_directory(source, target):
+            Path(target).mkdir()
+            link(source, target)
+
+        with patch.object(worker.os, "link", side_effect=concurrent_directory):
+            outcome = self.run_worker()
+        self.assertTrue((self.attempt / "result.md").is_dir())
+        self.assertIsNone(outcome["result_source"])
+        self.assertIn("result.md must be a regular file", outcome["errors"][0])
+
+    def test_failed_publication_keeps_message_and_reports_error(self):
+        with patch.object(worker.os, "link", side_effect=OSError("cannot link")):
+            outcome = self.run_worker()
+        self.assertFalse((self.attempt / "result.md").exists())
+        self.assertEqual((self.attempt / "final_message.md").read_text(), "Summary.")
+        self.assertIsNone(outcome["result_source"])
+        self.assertIn("cannot link", outcome["errors"][0])
 
     def test_finished_attempt_does_not_block_next_launch(self):
         with self.offline(self.process()) as _:

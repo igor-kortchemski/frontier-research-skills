@@ -1,6 +1,6 @@
 # Frontier Research Skills
 
-**1.0.0-rc.1** · Four skills for mathematical research across one session or many.
+**1.0.0-rc.2** · Four skills for mathematical research across one session or many.
 
 A proof depends on a lemma for all `n ≥ 3`. You now trust the lemma only for
 `n ≥ 4`. Which claims need another look? Which computations still stand?
@@ -81,6 +81,11 @@ to keep operational state and raw attempts private before committing anything.
 The optional [worker guide](skills/frontier-orchestrator/references/workers.md)
 covers native agents, Codex CLI, Open Math OS and manual consultation. Use
 an external service only with authorization for the material and cost.
+When upgrading the Codex launcher, check the
+[CLI feature requirements](skills/frontier-orchestrator/references/workers.md#codex-cli).
+The launcher now preserves detailed reports in `result.md` and stores the
+client's last message separately in `final_message.md`.
+
 The optional `tool_probe.py` inventory locates programs
 and reports local paths. Keep its output private. The `--versions` option
 runs commands that can trigger toolchain downloads. Use it only with trusted
